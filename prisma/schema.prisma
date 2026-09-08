@@ -1,0 +1,222 @@
+// AnviFlow Prisma schema
+// UUID PKs, PostgreSQL enums, Decimal money, soft deletes via is_active.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  PAYROLL_ADMIN
+  PAYROLL_OFFICER
+  MANAGER
+  EMPLOYEE
+}
+
+enum PayrollStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum TaxType {
+  FLAT_RATE
+  PROGRESSIVE
+}
+
+model User {
+  id                   String    @id @default(uuid()) @db.Uuid
+  email                String    @unique @db.VarChar(255)
+  passwordHash         String    @map("password_hash") @db.VarChar(255)
+  firstName            String    @map("first_name") @db.VarChar(100)
+  lastName             String    @map("last_name") @db.VarChar(100)
+  isActive             Boolean   @default(true) @map("is_active")
+  failedLoginAttempts  Int       @default(0) @map("failed_login_attempts")
+  lockedUntil          DateTime? @map("locked_until")
+  createdAt            DateTime  @default(now()) @map("created_at")
+  updatedAt            DateTime  @updatedAt @map("updated_at")
+
+  employeeProfile EmployeeProfile?
+  assignedRoles   UserRole[]       @relation("AssignedRoles")
+  rolesAssigned   UserRole[]       @relation("RoleAssigner")
+  initiatedRuns   PayrollRun[]     @relation("InitiatedRuns")
+  approvedRuns    PayrollRun[]     @relation("ApprovedRuns")
+  auditLogs       AuditLog[]
+  passwordResets  PasswordReset[]
+
+  @@map("users")
+}
+
+model UserRole {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  role       Role
+  assignedAt DateTime @default(now()) @map("assigned_at")
+  assignedBy String?  @map("assigned_by") @db.Uuid
+
+  user     User  @relation("AssignedRoles", fields: [userId], references: [id])
+  assigner User? @relation("RoleAssigner", fields: [assignedBy], references: [id])
+
+  @@unique([userId, role])
+  @@index([userId])
+  @@map("user_roles")
+}
+
+model PasswordReset {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @map("token_hash") @db.VarChar(255)
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([tokenHash])
+  @@index([userId])
+  @@map("password_resets")
+}
+
+model Department {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique @db.VarChar(100)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  employees EmployeeProfile[]
+
+  @@map("departments")
+}
+
+model EmployeeProfile {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @unique @map("user_id") @db.Uuid
+  employeeCode      String   @unique @map("employee_code") @db.VarChar(20)
+  departmentId      String?  @map("department_id") @db.Uuid
+  jobTitle          String   @map("job_title") @db.VarChar(100)
+  hireDate          DateTime @db.Date @map("hire_date")
+  baseSalary        Decimal  @map("base_salary") @db.Decimal(12, 2)
+  bankName          String?  @map("bank_name") @db.VarChar(100)
+  bankAccountNumber String?  @map("bank_account_number") @db.VarChar(255)
+  bankRoutingNumber String?  @map("bank_routing_number") @db.VarChar(255)
+  isActive          Boolean  @default(true) @map("is_active")
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  user           User              @relation(fields: [userId], references: [id])
+  department     Department?       @relation(fields: [departmentId], references: [id])
+  payrollEntries PayrollRunEntry[]
+  payslips       Payslip[]
+
+  @@index([departmentId])
+  @@map("employee_profiles")
+}
+
+model TaxRule {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(100)
+  type      TaxType
+  rate      Decimal? @db.Decimal(5, 4)
+  brackets  Json?
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  payrollEntries PayrollRunEntry[]
+
+  @@map("tax_rules")
+}
+
+model PayrollRun {
+  id               String         @id @default(uuid()) @db.Uuid
+  payPeriodMonth   Int            @map("pay_period_month")
+  payPeriodYear    Int            @map("pay_period_year")
+  status           PayrollStatus  @default(DRAFT)
+  initiatedBy      String         @map("initiated_by") @db.Uuid
+  approvedBy       String?        @map("approved_by") @db.Uuid
+  rejectionReason  String?        @map("rejection_reason") @db.Text
+  totalGross       Decimal?       @map("total_gross") @db.Decimal(14, 2)
+  totalDeductions  Decimal?       @map("total_deductions") @db.Decimal(14, 2)
+  totalNet         Decimal?       @map("total_net") @db.Decimal(14, 2)
+  employeeCount    Int?           @map("employee_count")
+  createdAt        DateTime       @default(now()) @map("created_at")
+  updatedAt        DateTime       @updatedAt @map("updated_at")
+
+  initiator User               @relation("InitiatedRuns", fields: [initiatedBy], references: [id])
+  approver  User?              @relation("ApprovedRuns", fields: [approvedBy], references: [id])
+  entries   PayrollRunEntry[]
+  payslips  Payslip[]
+
+  @@unique([payPeriodMonth, payPeriodYear])
+  @@index([status])
+  @@map("payroll_runs")
+}
+
+model PayrollRunEntry {
+  id                String   @id @default(uuid()) @db.Uuid
+  payrollRunId      String   @map("payroll_run_id") @db.Uuid
+  employeeProfileId String   @map("employee_profile_id") @db.Uuid
+  baseSalary        Decimal  @map("base_salary") @db.Decimal(12, 2)
+  overtime          Decimal  @default(0) @db.Decimal(12, 2)
+  bonus             Decimal  @default(0) @db.Decimal(12, 2)
+  grossPay          Decimal  @map("gross_pay") @db.Decimal(12, 2)
+  taxRuleId         String?  @map("tax_rule_id") @db.Uuid
+  taxAmount         Decimal  @map("tax_amount") @db.Decimal(12, 2)
+  otherDeductions   Decimal  @default(0) @map("other_deductions") @db.Decimal(12, 2)
+  totalDeductions   Decimal  @map("total_deductions") @db.Decimal(12, 2)
+  netPay            Decimal  @map("net_pay") @db.Decimal(12, 2)
+  createdAt         DateTime @default(now()) @map("created_at")
+
+  payrollRun      PayrollRun      @relation(fields: [payrollRunId], references: [id])
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id])
+  taxRule         TaxRule?        @relation(fields: [taxRuleId], references: [id])
+
+  @@unique([payrollRunId, employeeProfileId])
+  @@index([employeeProfileId])
+  @@index([payrollRunId])
+  @@map("payroll_run_entries")
+}
+
+model Payslip {
+  id                String    @id @default(uuid()) @db.Uuid
+  payrollRunId      String    @map("payroll_run_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  pdfStoragePath    String?   @map("pdf_storage_path") @db.VarChar(500)
+  emailSent         Boolean   @default(false) @map("email_sent")
+  emailSentAt       DateTime? @map("email_sent_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  payrollRun      PayrollRun      @relation(fields: [payrollRunId], references: [id])
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id])
+
+  @@unique([payrollRunId, employeeProfileId])
+  @@index([employeeProfileId])
+  @@index([payrollRunId])
+  @@map("payslips")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @map("user_id") @db.Uuid
+  action     String   @db.VarChar(50)
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   String   @db.Uuid
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  ipAddress  String?  @map("ip_address") @db.VarChar(45)
+  userAgent  String?  @map("user_agent") @db.Text
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id])
+
+  @@index([userId, createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}

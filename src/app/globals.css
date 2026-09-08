@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-ibm), ui-monospace, monospace;
+  --color-ink: #132238;
+  --color-ink-soft: #1d334d;
+  --color-paper: #d8e1e9;
+  --color-packet: #f4f7fa;
+  --color-clasp: #a67c2d;
+  --color-clasp-dark: #7a5a1e;
+  --color-ledger: #1f6b56;
+  --color-rule: #b7c4d0;
+  --color-alert: #9b1c1c;
+  --color-mist: #5c6d7d;
+  --color-stub: #eef3f7;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+.ledger-blotter {
+  background-color: var(--color-paper);
+  background-image:
+    linear-gradient(90deg, rgba(19, 34, 56, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(19, 34, 56, 0.05) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.perforation {
+  height: 14px;
+  background-image: radial-gradient(circle at center, var(--color-paper) 3px, transparent 3.5px);
+  background-size: 16px 14px;
+  background-repeat: repeat-x;
+  background-position: center;
+}
+
+.pay-packet {
+  background: var(--color-packet);
+  box-shadow:
+    0 1px 0 rgba(19, 34, 56, 0.06),
+    0 18px 40px rgba(19, 34, 56, 0.12);
+  border: 1px solid rgba(19, 34, 56, 0.08);
+}
+
+.clasp-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #d4b36a, var(--color-clasp) 55%, var(--color-clasp-dark));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-clasp);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
