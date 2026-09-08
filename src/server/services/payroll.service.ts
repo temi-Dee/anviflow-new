@@ -120,7 +120,7 @@ type PayrollEntryRow = {
 };
 type EmployeePayRow = {
   id: string;
-  baseSalary: string | number;
+  baseSalary: { toString(): string };
 };
 
 const entryInclude = {
@@ -181,7 +181,8 @@ export const payrollService = {
     const taxRule = await getActiveTaxRule();
     const employees = (await prisma.employeeProfile.findMany({
       where: { isActive: true },
-    })) as EmployeePayRow[];
+      select: { id: true, baseSalary: true },
+    })) as unknown as EmployeePayRow[];
 
     const created = await prisma.$transaction(async (rawTx) => {
       const tx = rawTx as DbClient;
