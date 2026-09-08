@@ -44,10 +44,13 @@ export const authConfig = {
       const appToken = token as AppToken;
       const firstName = appToken.firstName ?? "";
       const lastName = appToken.lastName ?? "";
-      const user = session.user as { name?: string | null; email?: string | null } | undefined;
+      const existing = session.user as typeof session.user & { emailVerified?: Date | null };
       session.user = {
-        id: appToken.id ?? "",
-        email: appToken.email ?? user?.email ?? "",
+        ...existing,
+        id: appToken.id ?? existing.id,
+        email: appToken.email ?? existing.email,
+        emailVerified: existing.emailVerified ?? null,
+        name: `${firstName} ${lastName}`.trim() || existing.name,
         firstName,
         lastName,
         isActive: true,

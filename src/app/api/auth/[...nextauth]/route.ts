@@ -12,10 +12,10 @@ async function handle(req: NextRequest, method: "GET" | "POST") {
   }
 }
 
-export function GET(req: NextRequest, _ctx: { params: Promise<unknown> }) {
+export function GET(req: NextRequest) {
   return handle(req, "GET");
 }
 
-export function POST(req: NextRequest, _ctx: { params: Promise<unknown> }) {
+export function POST(req: NextRequest) {
   return handle(req, "POST");
 }
