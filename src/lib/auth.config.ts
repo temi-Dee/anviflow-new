@@ -10,7 +10,7 @@ type AppToken = {
   roles?: Role[];
 };
 
-export const authConfig = {
+export const authConfig: NextAuthConfig = {
   secret: process.env.AUTH_SECRET,
   trustHost: true,
   session: {
@@ -44,19 +44,22 @@ export const authConfig = {
       const appToken = token as AppToken;
       const firstName = appToken.firstName ?? "";
       const lastName = appToken.lastName ?? "";
-      const existing = session.user as typeof session.user & { emailVerified?: Date | null };
-      session.user = {
-        ...existing,
-        id: appToken.id ?? existing.id,
-        email: appToken.email ?? existing.email,
-        emailVerified: existing.emailVerified ?? null,
-        name: `${firstName} ${lastName}`.trim() || existing.name,
+
+      // Credentials + JWT sessions are not AdapterUser-backed. Assign via cast so
+      // production typecheck accepts our SessionUser shape alongside emailVerified.
+      const sessionUser = {
+        ...session.user,
+        id: appToken.id ?? session.user.id,
+        email: appToken.email ?? session.user.email,
+        emailVerified: null,
+        name: `${firstName} ${lastName}`.trim() || session.user.name || null,
         firstName,
         lastName,
         isActive: true,
         roles: appToken.roles ?? [],
       };
+      session.user = sessionUser as typeof session.user;
       return session;
     },
   },
-} satisfies NextAuthConfig;
+};
