@@ -120,7 +120,7 @@ type PayrollEntryRow = {
 };
 type EmployeePayRow = {
   id: string;
-  baseSalary: { toString(): string };
+  baseSalary: string | number;
 };
 
 const entryInclude = {
@@ -197,14 +197,12 @@ export const payrollService = {
       if (employees.length > 0) {
         await tx.payrollRunEntry.createMany({
           data: employees.map((employee) => {
-            const pay = calculatePay(
-              { baseSalary: Number(employee.baseSalary) },
-              taxRule,
-            );
+            const baseSalary = Number(employee.baseSalary);
+            const pay = calculatePay({ baseSalary }, taxRule);
             return {
               payrollRunId: run.id,
               employeeProfileId: employee.id,
-              baseSalary: employee.baseSalary,
+              baseSalary: baseSalary.toFixed(2),
               overtime: "0.00",
               bonus: "0.00",
               grossPay: pay.grossPay.toFixed(2),
